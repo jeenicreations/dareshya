@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#05070a" />
+  <title>DARESHYA (దరేషియా) — AI Reverse-Engineering Prompt Vault</title>
+  <meta name="description" content="DARESHYA — 影の道 / Hidden Paths of Creation. Zero-login WebGL AI Reverse-Engineering Prompt Vault for Gemini Antigravity." />
+
+  <!-- Fonts: Onest (display/UI) + Noto Serif JP / Noto Sans JP (vertical Japanese) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;600&family=Noto+Sans+Telugu:wght@400;500&family=Onest:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Fixed Full-Viewport Three.js Sanctuary -->
+  <canvas id="gl" aria-hidden="true"></canvas>
+
+  <!-- Film Grain & Vignette Overlays -->
+  <div id="grain" aria-hidden="true"></div>
+  <div id="vignette" aria-hidden="true"></div>
+
+  <!-- Custom Ring Cursor (hover: hover devices only) -->
+  <div id="cursor-ring" aria-hidden="true"></div>
+  <div id="cursor-dot" aria-hidden="true"></div>
+
+  <!-- Left/Right Vertical Progress Rail -->
+  <aside class="rail" aria-label="Chapter progress">
+    <div class="rail-track">
+      <div class="rail-fill" id="railFill"></div>
+    </div>
+    <ol class="rail-steps">
+      <li><a href="#hero" data-chapter="00" class="is-active" aria-label="Chapter 00 Sanctuary"><span>00</span></a></li>
+      <li><a href="#latest" data-chapter="01" aria-label="Chapter 01 Latest Prompts"><span>01</span></a></li>
+      <li><a href="#types" data-chapter="02" aria-label="Chapter 02 Project Types"><span>02</span></a></li>
+      <li><a href="#categories" data-chapter="03" aria-label="Chapter 03 100 Categories"><span>03</span></a></li>
+      <li><a href="#keys" data-chapter="04" aria-label="Chapter 04 API Keys"><span>04</span></a></li>
+    </ol>
+  </aside>
+
+  <!-- Minimal Fixed Top Navigation -->
+  <header class="site-header" id="siteHeader">
+    <a href="#hero" class="brand" data-cursor="hover">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-text">DARESHYA</span>
+      <span class="brand-te" lang="te">దరేషియా</span>
+    </a>
+
+    <nav class="site-nav" aria-label="Primary navigation">
+      <a href="#latest" data-cursor="hover"><span class="nav-num">01</span> Latest</a>
+      <a href="#types" data-cursor="hover"><span class="nav-num">02</span> Types</a>
+      <a href="#categories" data-cursor="hover"><span class="nav-num">03</span> Categories</a>
+      <a href="#keys" data-cursor="hover"><span class="nav-num">04</span> API Keys</a>
+    </nav>
+
+    <div class="header-meta">
+      <span class="jp-tag" aria-hidden="true">影の道</span>
+      <button type="button" class="menu-toggle" id="menuToggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobileDrawer">
+        <span></span>
+        <span></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Slide-in Drawer Navigation -->
+  <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
+  <aside class="mobile-drawer" id="mobileDrawer" aria-label="Mobile navigation" aria-hidden="true">
+    <div class="drawer-head">
+      <span class="eyebrow">Navigation · 影の道</span>
+      <button type="button" class="drawer-close" id="drawerClose" aria-label="Close navigation menu">×</button>
+    </div>
+    <nav class="drawer-links">
+      <a href="#hero" class="drawer-link"><span class="nav-num">00</span> Sanctuary &amp; Input</a>
+      <a href="#latest" class="drawer-link"><span class="nav-num">01</span> Latest Prompts</a>
+      <a href="#types" class="drawer-link"><span class="nav-num">02</span> Project Types</a>
+      <a href="#categories" class="drawer-link"><span class="nav-num">03</span> 100 Categories</a>
+      <a href="#keys" class="drawer-link"><span class="nav-num">04</span> API Keys &amp; Cloud</a>
+    </nav>
+    <div class="drawer-foot">
+      <p class="eyebrow">Zero-Login Local Vault</p>
+      <p class="drawer-note">Stored strictly in your browser. Zero cloud lock-in.</p>
+    </div>
+  </aside>
+
+  <!-- Main Scroll-Driven Editorial Content -->
+  <main id="main">
+    <!-- =================================================================
+         CHAPTER 00 — HERO: SMART LINK & VIDEO INPUT ENGINE
+         ================================================================= -->
+    <section id="hero" class="chapter chapter-hero" data-chapter="00">
+      <div class="hero-vertical-jp" aria-hidden="true">影の道 · 創造の隠された道</div>
+
+      <div class="container hero-layout">
+        <div class="hero-top">
+          <p class="eyebrow reveal-fade">00 · Hidden Paths of Creation · <span lang="te">దరేషియా</span></p>
+          <h1 class="display-title reveal-words">Reverse-Engineer Any Vision.</h1>
+          <p class="hero-lead reveal-fade">
+            Paste a link from Instagram, Facebook, YouTube, or the web—or drop a local video.
+            DARESHYA extracts a single keyframe and distills the architecture into a ready-to-run build prompt for Gemini Antigravity.
+          </p>
+
+          <!-- Minimalist Input Console -->
+          <div class="input-console" role="region" aria-label="Smart Link and Video Input Console">
+            <div class="console-header">
+              <span class="eyebrow">Smart Input Engine</span>
+              <span class="console-route-badge" id="routeBadge">Awaiting source</span>
+            </div>
+
+            <form id="analyzeForm" class="console-form" novalidate>
+              <div class="console-url-row">
+                <input
+                  type="url"
+                  id="urlInput"
+                  class="console-input"
+                  placeholder="Paste Instagram, Facebook, YouTube, or web URL…"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="Website or social media URL"
+                />
+                <button type="submit" id="analyzeBtn" class="cta" data-cursor="hover">
+                  <span class="cta-label">Analyze</span>
+                  <span class="cta-arrow" aria-hidden="true">→</span>
+                </button>
+              </div>
+
+              <div class="console-divider">
+                <span>or</span>
+              </div>
+
+              <!-- Zero-Bloat Video Upload Dropzone -->
+              <label class="video-dropzone" id="videoDropzone" for="videoInput" data-cursor="hover">
+                <input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden />
+                <div class="dropzone-left">
+                  <span class="dropzone-icon" aria-hidden="true">◈</span>
+                  <div class="dropzone-copy">
+                    <span class="dropzone-title" id="dropzoneTitle">Upload Video File (MP4 / WebM / MOV)</span>
+                    <span class="dropzone-sub" id="dropzoneSub">Extracts 1 high-res WebP keyframe · original blob discarded immediately</span>
+                  </div>
+                </div>
+                <span class="dropzone-action">Select</span>
+              </label>
+
+              <!-- Extracted Keyframe Preview (hidden until video loaded) -->
+              <div class="keyframe-preview" id="keyframePreview" hidden>
+                <img id="keyframeImg" alt="Extracted video keyframe thumbnail" />
+                <div class="keyframe-meta">
+                  <span class="eyebrow">Keyframe Locked</span>
+                  <p id="keyframeInfo" class="keyframe-info"></p>
+                  <div class="keyframe-actions">
+                    <button type="button" id="analyzeVideoBtn" class="cta cta-sm" data-cursor="hover">
+                      <span class="cta-label">Reverse-Engineer Video</span>
+                    </button>
+                    <button type="button" id="clearVideoBtn" class="btn-ghost" data-cursor="hover">Discard</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Optional Context Override Row -->
+              <div class="console-options">
+                <label class="opt-field">
+                  <span class="opt-label">Type Override</span>
+                  <select id="typeOverride" class="opt-select" aria-label="Optional project type override">
+                    <option value="">Auto-classify</option>
+                    <option value="3D Website">3D Website</option>
+                    <option value="2D Website">2D Website</option>
+                    <option value="Static Website">Static Website</option>
+                    <option value="E-Commerce">E-Commerce</option>
+                    <option value="Mobile App">Mobile App</option>
+                    <option value="Software / SaaS">Software / SaaS</option>
+                  </select>
+                </label>
+                <label class="opt-field">
+                  <span class="opt-label">Category Override</span>
+                  <select id="categoryOverride" class="opt-select" aria-label="Optional business category override">
+                    <option value="">Auto-classify (100)</option>
+                  </select>
+                </label>
+              </div>
+            </form>
+
+            <!-- Live Analysis Status Bar -->
+            <div class="console-status" id="consoleStatus" aria-live="polite" hidden>
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="consoleStatusText">Initializing…</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Chapter Strip (#chips) at Bottom of Hero -->
+      <nav class="hero-chips" id="chips" aria-label="Quick chapter shortcuts">
+        <a href="#latest" class="chip" data-cursor="hover">
+          <span class="chip-num">01</span>
+          <span class="chip-label">Latest</span>
+        </a>
+        <a href="#types" class="chip" data-cursor="hover">
+          <span class="chip-num">02</span>
+          <span class="chip-label">Types</span>
+        </a>
+        <a href="#categories" class="chip" data-cursor="hover">
+          <span class="chip-num">03</span>
+          <span class="chip-label">Categories</span>
+        </a>
+        <a href="#keys" class="chip" data-cursor="hover">
+          <span class="chip-num">04</span>
+          <span class="chip-label">API Keys</span>
+        </a>
+      </nav>
+    </section>
+
+    <!-- =================================================================
+         CHAPTER 01 — LATEST PROMPTS FEED (Replaces "The Sanmon")
+         ================================================================= -->
+    <section id="latest" class="chapter chapter-latest" data-chapter="01">
+      <div class="fg fg-sanmon" aria-hidden="true"></div>
+      <div class="container">
+        <div class="section-head">
+          <div class="section-head-left">
+            <p class="eyebrow reveal-fade">01 · Latest Prompts Feed</p>
+            <h2 class="section-title reveal-words">Recent Extractions</h2>
+          </div>
+          <div class="section-head-right">
+            <span class="jp-vertical-label" aria-hidden="true">最新記録</span>
+            <p class="section-note">
+              Your most recent analyzed URL and uploaded video prompt, formatted cleanly for direct execution in Gemini Antigravity.
+            </p>
+          </div>
+        </div>
+
+        <div class="latest-grid">
+          <!-- Latest Link Prompt Card -->
+          <article class="latest-card" id="latestLinkCard">
+            <div class="latest-card-top">
+              <span class="eyebrow">Latest Link Prompt</span>
+              <span class="card-index">01 / A</span>
+            </div>
+            <div class="latest-card-body" id="latestLinkBody">
+              <div class="empty-state">
+                <span class="empty-sigil" aria-hidden="true">空</span>
+                <p class="empty-title">No link prompt stored yet</p>
+                <p class="empty-desc">Paste an Instagram, Facebook, YouTube, or web URL in Chapter 00 to generate your first Antigravity prompt.</p>
+              </div>
+            </div>
+          </article>
+
+          <!-- Latest Video Prompt Card -->
+          <article class="latest-card" id="latestVideoCard">
+            <div class="latest-card-top">
+              <span class="eyebrow">Latest Video Prompt</span>
+              <span class="card-index">01 / B</span>
+            </div>
+            <div class="latest-card-body" id="latestVideoBody">
+              <div class="empty-state">
+                <span class="empty-sigil" aria-hidden="true">影</span>
+                <p class="empty-title">No video prompt stored yet</p>
+                <p class="empty-desc">Upload an MP4, WebM, or MOV in Chapter 00. Only one compressed WebP keyframe is retained.</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         CHAPTER 02 — PROJECT TYPE CLASSIFICATION (Replaces "Still Gardens")
+         ================================================================= -->
+    <section id="types" class="chapter chapter-types" data-chapter="02">
+      <div class="fg fg-garden" aria-hidden="true"></div>
+      <div class="container">
+        <div class="section-head">
+          <div class="section-head-left">
+            <p class="eyebrow reveal-fade">02 · Project Type Classification</p>
+            <h2 class="section-title reveal-words">Six Archetypes</h2>
+          </div>
+          <div class="section-head-right">
+            <span class="jp-vertical-label" aria-hidden="true">様式分類</span>
+            <p class="section-note">
+              Every reverse-engineered prompt is automatically routed into its structural archetype. Select any tile to inspect its stored vault entries.
+            </p>
+          </div>
+        </div>
+
+        <div class="types-mosaic" id="typesMosaic" role="list">
+          <!-- Populated dynamically by app.js -->
+        </div>
+
+        <!-- Filtered prompts drawer for selected Project Type -->
+        <div class="filter-panel" id="typeFilterPanel" hidden>
+          <div class="filter-panel-head">
+            <div>
+              <span class="eyebrow">Filtered Archetype</span>
+              <h3 class="filter-panel-title" id="typeFilterTitle"></h3>
+            </div>
+            <button type="button" class="btn-ghost" id="closeTypeFilter" data-cursor="hover">Close ×</button>
+          </div>
+          <div class="prompt-list" id="typePromptList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         CHAPTER 03 — 100 BUSINESS CATEGORIES MATRIX (Replaces "Sacred Craft")
+         ================================================================= -->
+    <section id="categories" class="chapter chapter-categories" data-chapter="03">
+      <div class="fg fg-craft" aria-hidden="true"></div>
+      <div class="container">
+        <div class="section-head">
+          <div class="section-head-left">
+            <p class="eyebrow reveal-fade">03 · 100 Business Categories Matrix</p>
+            <h2 class="section-title reveal-words">Industry Atlas</h2>
+          </div>
+          <div class="section-head-right">
+            <span class="jp-vertical-label" aria-hidden="true">百業図鑑</span>
+            <p class="section-note">
+              When a prompt is classified into a category, that industry immediately rises to position 1 with a green indicator badge showing its stored prompt count.
+            </p>
+          </div>
+        </div>
+
+        <div class="atlas-toolbar">
+          <div class="atlas-search-wrap">
+            <input
+              type="search"
+              id="categorySearch"
+              class="atlas-search"
+              placeholder="Filter 100 industries…"
+              autocomplete="off"
+              aria-label="Filter 100 business categories"
+            />
+          </div>
+          <div class="atlas-stats">
+            <span class="eyebrow">Total Prompts: <strong id="totalPromptCount">0</strong></span>
+            <span class="eyebrow">Active Categories: <strong id="activeCategoryCount">0</strong> / 100</span>
+          </div>
+        </div>
+
+        <!-- Filtered prompts panel for clicked Category -->
+        <div class="filter-panel" id="categoryFilterPanel" hidden>
+          <div class="filter-panel-head">
+            <div>
+              <span class="eyebrow">Selected Category · Newest First</span>
+              <h3 class="filter-panel-title" id="categoryFilterTitle"></h3>
+            </div>
+            <button type="button" class="btn-ghost" id="closeCategoryFilter" data-cursor="hover">Close ×</button>
+          </div>
+          <div class="prompt-list" id="categoryPromptList"></div>
+        </div>
+
+        <!-- 100 Category Atlas Grid -->
+        <div class="atlas-grid" id="atlasGrid" role="list" aria-label="100 Business Categories">
+          <!-- Populated dynamically by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         CHAPTER 04 — MULTI-AI API KEYS & OPTIONAL CLOUD SERVER (Replaces "Afterlight")
+         ================================================================= -->
+    <section id="keys" class="chapter chapter-keys" data-chapter="04">
+      <div class="fg fg-afterlight" aria-hidden="true"></div>
+      <div class="container">
+        <div class="section-head">
+          <div class="section-head-left">
+            <p class="eyebrow reveal-fade">04 · Multi-AI Routing &amp; Storage</p>
+            <h2 class="section-title reveal-words">API Keys &amp; Vault</h2>
+          </div>
+          <div class="section-head-right">
+            <span class="jp-vertical-label" aria-hidden="true">鍵と蔵</span>
+            <p class="section-note">
+              Zero login. Zero email. Zero admin panel. Keys remain strictly in your local browser storage and route automatically by source platform.
+            </p>
+          </div>
+        </div>
+
+        <form id="keysForm" class="keys-panel" novalidate>
+          <div class="keys-grid">
+            <div class="key-field">
+              <div class="key-label-row">
+                <label for="metaApiKey" class="key-label">Meta AI API Key</label>
+                <span class="key-route">Instagram &amp; Facebook URLs</span>
+              </div>
+              <div class="key-input-wrap">
+                <input type="password" id="metaApiKey" class="console-input" placeholder="Enter Meta AI / Llama API key…" autocomplete="off" />
+                <button type="button" class="toggle-vis" data-target="metaApiKey" aria-label="Toggle visibility">Show</button>
+              </div>
+            </div>
+
+            <div class="key-field">
+              <div class="key-label-row">
+                <label for="geminiApiKey" class="key-label">Google Gemini API Key</label>
+                <span class="key-route">YouTube URLs &amp; Antigravity formatting</span>
+              </div>
+              <div class="key-input-wrap">
+                <input type="password" id="geminiApiKey" class="console-input" placeholder="Enter AIza… Gemini API key" autocomplete="off" />
+                <button type="button" class="toggle-vis" data-target="geminiApiKey" aria-label="Toggle visibility">Show</button>
+              </div>
+            </div>
+
+            <div class="key-field">
+              <div class="key-label-row">
+                <label for="openaiApiKey" class="key-label">OpenAI / ChatGPT API Key</label>
+                <span class="key-route">Uploaded Videos &amp; General URLs</span>
+              </div>
+              <div class="key-input-wrap">
+                <input type="password" id="openaiApiKey" class="console-input" placeholder="Enter sk-… OpenAI API key" autocomplete="off" />
+                <button type="button" class="toggle-vis" data-target="openaiApiKey" aria-label="Toggle visibility">Show</button>
+              </div>
+            </div>
+
+            <div class="key-field">
+              <div class="key-label-row">
+                <label for="cloudServerUrl" class="key-label">Google Cloud Server Endpoint URL</label>
+                <span class="key-route">Optional · External backup / sync</span>
+              </div>
+              <input type="url" id="cloudServerUrl" class="console-input" placeholder="https://your-cloud-run-endpoint.a.run.app/sync" autocomplete="off" />
+            </div>
+          </div>
+
+          <div class="keys-actions">
+            <button type="submit" class="cta" id="saveKeysBtn" data-cursor="hover">
+              <span class="cta-label">Save Keys</span>
+              <span class="cta-arrow" aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="btn-ghost" id="syncCloudBtn" data-cursor="hover">Sync Vault to Cloud</button>
+            <button type="button" class="btn-ghost btn-danger" id="clearVaultBtn" data-cursor="hover">Reset Local Vault</button>
+          </div>
+        </form>
+
+        <footer class="site-footer">
+          <div class="footer-left">
+            <span class="footer-brand">DARESHYA</span>
+            <span class="footer-sub">影の道 · Hidden Paths of Creation · <span lang="te">దరేషియా</span></span>
+          </div>
+          <div class="footer-right">
+            <span class="eyebrow">AI Reverse-Engineering Prompt Vault</span>
+          </div>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <!-- Prompt Reader Modal -->
+  <div class="modal-backdrop" id="promptModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow" id="modalEyebrow">Prompt Detail</span>
+          <h3 class="modal-title" id="modalTitle"></h3>
+        </div>
+        <button type="button" class="drawer-close" id="modalClose" aria-label="Close prompt modal">×</button>
+      </div>
+      <div class="modal-media" id="modalMedia" hidden>
+        <img id="modalImg" alt="Stored prompt screenshot thumbnail" />
+      </div>
+      <div class="modal-meta-row" id="modalMetaRow"></div>
+      <pre class="modal-prompt" id="modalPromptText"></pre>
+      <div class="modal-actions">
+        <button type="button" class="cta" id="modalCopyBtn" data-cursor="hover">
+          <span class="cta-label">Copy Prompt</span>
+        </button>
+        <button type="button" class="btn-ghost btn-danger" id="modalDeleteBtn" data-cursor="hover">Delete Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Three.js (UMD build for zero-CORS compatibility across HTTP & file://) -->
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js" defer></script>
+  <script src="./scene.js" defer></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>
