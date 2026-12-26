@@ -125,6 +125,22 @@
                 </button>
               </div>
 
+              <!-- Optional AI Provider Selector (Strict Single-API Routing) -->
+              <div class="provider-selector-row" role="group" aria-label="Optional AI provider selector">
+                <span class="opt-label">AI Provider <span class="opt-sub">(Optional)</span></span>
+                <div class="provider-pills" id="providerPills">
+                  <button type="button" class="provider-pill" data-provider="meta" aria-pressed="false" data-cursor="hover">
+                    <span class="pill-dot" aria-hidden="true"></span>Meta
+                  </button>
+                  <button type="button" class="provider-pill" data-provider="openai" aria-pressed="false" data-cursor="hover">
+                    <span class="pill-dot" aria-hidden="true"></span>ChatGPT
+                  </button>
+                  <button type="button" class="provider-pill" data-provider="gemini" aria-pressed="false" data-cursor="hover">
+                    <span class="pill-dot" aria-hidden="true"></span>Gemini
+                  </button>
+                </div>
+              </div>
+
               <div class="console-divider">
                 <span>or</span>
               </div>
@@ -425,6 +441,10 @@
             </button>
             <button type="button" class="btn-ghost" id="syncCloudBtn" data-cursor="hover">Sync Vault to Cloud</button>
             <button type="button" class="btn-ghost btn-danger" id="clearVaultBtn" data-cursor="hover">Reset Local Vault</button>
+          </div>
+          <div class="keys-sync-status" id="keysSyncStatus" aria-live="polite">
+            <span class="sync-dot" aria-hidden="true"></span>
+            <span id="keysSyncStatusText">Checking cloud sync status…</span>
           </div>
         </form>
 

@@ -56,8 +56,17 @@
     cloudUrl: ''
   });
 
+  const PROVIDER_META = {
+    meta: { label: 'Meta', badgeClass: 'is-meta' },
+    openai: { label: 'ChatGPT', badgeClass: 'is-openai' },
+    gemini: { label: 'Gemini', badgeClass: 'is-gemini' }
+  };
+
   // Temporary in-memory video keyframe only (original File/blob is discarded immediately)
   let pendingVideoKeyframe = null; // { dataUrl, name, dims, sizeKB }
+  let selectedProvider = null; // Optional: 'meta' | 'openai' | 'gemini' | null
+  let cloudEnvPresent = { meta: false, openai: false, gemini: false };
+  let cloudConfigured = false;
   let selectedTypeFilter = null;
   let selectedCategoryFilter = null;
   let activeModalPromptId = null;
@@ -82,6 +91,7 @@
     keyframeInfo: document.getElementById('keyframeInfo'),
     analyzeVideoBtn: document.getElementById('analyzeVideoBtn'),
     clearVideoBtn: document.getElementById('clearVideoBtn'),
+    providerPills: document.getElementById('providerPills'),
     typeOverride: document.getElementById('typeOverride'),
     categoryOverride: document.getElementById('categoryOverride'),
     consoleStatus: document.getElementById('consoleStatus'),
@@ -106,6 +116,9 @@
     geminiApiKey: document.getElementById('geminiApiKey'),
     openaiApiKey: document.getElementById('openaiApiKey'),
     cloudServerUrl: document.getElementById('cloudServerUrl'),
+    saveKeysBtn: document.getElementById('saveKeysBtn'),
+    keysSyncStatus: document.getElementById('keysSyncStatus'),
+    keysSyncStatusText: document.getElementById('keysSyncStatusText'),
     syncCloudBtn: document.getElementById('syncCloudBtn'),
     clearVaultBtn: document.getElementById('clearVaultBtn'),
     promptModal: document.getElementById('promptModal'),
@@ -189,9 +202,65 @@
   }
 
   function updateRouteBadge() {
+    if (selectedProvider && PROVIDER_META[selectedProvider]) {
+      const pm = PROVIDER_META[selectedProvider];
+      el.routeBadge.textContent = `Locked → ${pm.label}`;
+      el.routeBadge.className = 'console-route-badge ' + pm.badgeClass;
+      return;
+    }
     const info = detectSourceRoute(el.urlInput.value);
     el.routeBadge.textContent = info.label;
     el.routeBadge.className = 'console-route-badge' + (info.badgeClass ? ' ' + info.badgeClass : '');
+  }
+
+  function updateProviderPillsUI() {
+    if (!el.providerPills) return;
+    el.providerPills.querySelectorAll('.provider-pill').forEach((btn) => {
+      const p = btn.getAttribute('data-provider');
+      const active = p === selectedProvider;
+      btn.classList.toggle('is-selected', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    updateRouteBadge();
+  }
+
+  function setKeysSyncStatus(message, mode) {
+    if (!el.keysSyncStatus || !el.keysSyncStatusText) return;
+    el.keysSyncStatus.className = 'keys-sync-status' + (mode ? ' is-' + mode : '');
+    el.keysSyncStatusText.textContent = message;
+  }
+
+  async function fetchCloudKeysOnLoad() {
+    try {
+      const res = await fetch('/api/keys', { method: 'GET', cache: 'no-store' });
+      if (!res.ok) {
+        setKeysSyncStatus('Cloud sync endpoint unavailable (using cached keys).', 'warn');
+        return;
+      }
+      const data = await res.json();
+      cloudConfigured = Boolean(data.configured);
+      cloudEnvPresent = data.env_present || { meta: false, openai: false, gemini: false };
+
+      if (data.configured) {
+        // Cloud database is the single source of truth
+        apiKeys = {
+          ...apiKeys,
+          meta: data.meta_key || '',
+          gemini: data.gemini_key || '',
+          openai: data.openai_key || ''
+        };
+        saveJSON(STORAGE_KEYS.apiKeys, apiKeys);
+        loadKeysIntoForm();
+
+        const ts = data.updated_at ? ` · Updated ${formatTime(data.updated_at)}` : '';
+        const backendLabel = data.backend === 'supabase' ? 'Supabase' : 'Firestore';
+        setKeysSyncStatus(`Synced across devices via ${backendLabel}${ts}`, 'synced');
+      } else {
+        setKeysSyncStatus('Cloud DB not linked yet — add Supabase or Firebase env vars in Vercel to sync keys across all devices.', 'warn');
+      }
+    } catch {
+      setKeysSyncStatus('Offline or running locally — using cached keys.', 'warn');
+    }
   }
 
   /* =====================================================================
@@ -372,10 +441,13 @@
     }
 
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': key
+        },
         body: JSON.stringify({
           contents: [{ parts }],
           generationConfig: { temperature: 0.4, responseMimeType: 'application/json' }
@@ -451,18 +523,26 @@
   }
 
   function handleMissingKey(provider) {
-    const labels = {
-      meta: 'Meta AI API Key (for Instagram & Facebook)',
-      gemini: 'Google Gemini API Key (for YouTube)',
-      openai: 'OpenAI / ChatGPT API Key (for Videos & Web URLs)'
-    };
-    const msg = `Add your ${labels[provider] || 'API Key'} in Chapter 04 first.`;
+    const label = PROVIDER_META[provider]?.label || 'AI';
+    const msg = `Please save your ${label} API key first.`;
     setStatus(msg, 'error');
     showToast(msg, 'gold');
     const keysSection = document.getElementById('keys');
     if (keysSection) keysSection.scrollIntoView({ behavior: 'smooth' });
     const inputMap = { meta: el.metaApiKey, gemini: el.geminiApiKey, openai: el.openaiApiKey };
     setTimeout(() => inputMap[provider]?.focus(), 600);
+  }
+
+  function hasKeyForProvider(provider) {
+    return Boolean((apiKeys[provider] && apiKeys[provider].trim()) || cloudEnvPresent[provider]);
+  }
+
+  async function runStrictProviderCall(provider, promptInput, imageDataUrl) {
+    // Strictly calls ONLY the chosen provider — never falls back to another provider.
+    if (provider === 'meta') return callMetaAI(promptInput);
+    if (provider === 'gemini') return callGemini(promptInput, imageDataUrl);
+    if (provider === 'openai') return callOpenAI(promptInput, imageDataUrl);
+    throw new Error(`Invalid provider: ${provider}`);
   }
 
   async function analyzeUrlSubmission(e) {
@@ -478,16 +558,21 @@
     }
 
     const route = detectSourceRoute(url);
+    // Strict single-API routing when user explicitly selects Meta / ChatGPT / Gemini
+    const activeProvider = selectedProvider || route.provider;
+    const providerLabel = PROVIDER_META[activeProvider]?.label || activeProvider;
+
+    if (cloudConfigured && !hasKeyForProvider(activeProvider)) {
+      handleMissingKey(activeProvider);
+      return;
+    }
 
     el.analyzeBtn.disabled = true;
-    setStatus(`Routing ${route.platform} URL via ${route.provider.toUpperCase()}…`, 'loading');
+    setStatus(`Processing ${route.platform} URL strictly via ${providerLabel}…`, 'loading');
 
     try {
       const promptInput = `Reverse-engineer this ${route.platform} website/showcase URL into a complete Gemini Antigravity build prompt:\n${url}`;
-      let raw = '';
-      if (route.provider === 'meta') raw = await callMetaAI(promptInput);
-      else if (route.provider === 'gemini') raw = await callGemini(promptInput, null);
-      else raw = await callOpenAI(promptInput, null);
+      const raw = await runStrictProviderCall(activeProvider, promptInput, null);
 
       const result = parseAIResponse(raw, `${route.platform} Reverse-Engineered Build`);
       const finalType = el.typeOverride.value || result.projectType;
@@ -503,6 +588,8 @@
         id: 'p_' + Date.now(),
         kind: 'link',
         platform: route.platform,
+        provider: activeProvider,
+        providerLabel,
         source: url,
         title: result.title,
         projectType: finalType,
@@ -515,8 +602,8 @@
       saveNewPrompt(entry);
       el.urlInput.value = '';
       updateRouteBadge();
-      setStatus(`Saved to "${finalCat}" (moved to #1) · ${finalType}`, 'success');
-      showToast(`Prompt saved & "${finalCat}" moved to top!`, 'success');
+      setStatus(`Processed via ${providerLabel} · Saved to "${finalCat}" (#1)`, 'success');
+      showToast(`Processed via ${providerLabel} & "${finalCat}" moved to top!`, 'success');
     } catch (err) {
       if (String(err.message).startsWith('MISSING_KEY:')) {
         handleMissingKey(err.message.split(':')[1]);
@@ -532,12 +619,21 @@
   async function analyzeVideoSubmission() {
     if (!pendingVideoKeyframe) return;
 
+    // Default to OpenAI for video if no explicit provider pill selected
+    const activeProvider = selectedProvider || 'openai';
+    const providerLabel = PROVIDER_META[activeProvider]?.label || activeProvider;
+
+    if (cloudConfigured && !hasKeyForProvider(activeProvider)) {
+      handleMissingKey(activeProvider);
+      return;
+    }
+
     el.analyzeVideoBtn.disabled = true;
-    setStatus('Analyzing extracted WebP keyframe via OpenAI Vision…', 'loading');
+    setStatus(`Analyzing extracted WebP keyframe strictly via ${providerLabel}…`, 'loading');
 
     try {
       const promptInput = `Reverse-engineer the exact website, WebGL 3D scene, typography, color palette, layout, and UI components shown in this extracted video keyframe (${pendingVideoKeyframe.name}) into a complete Gemini Antigravity build prompt.`;
-      const raw = await callOpenAI(promptInput, pendingVideoKeyframe.dataUrl);
+      const raw = await runStrictProviderCall(activeProvider, promptInput, pendingVideoKeyframe.dataUrl);
       const result = parseAIResponse(raw, `Video · ${pendingVideoKeyframe.name}`);
       const finalType = el.typeOverride.value || result.projectType;
       const finalCat = el.categoryOverride.value || result.category;
@@ -546,6 +642,8 @@
         id: 'v_' + Date.now(),
         kind: 'video',
         platform: 'Uploaded Video',
+        provider: activeProvider,
+        providerLabel,
         source: `${pendingVideoKeyframe.name} (${pendingVideoKeyframe.dims} WebP)`,
         title: result.title,
         projectType: finalType,
@@ -557,8 +655,8 @@
 
       saveNewPrompt(entry);
       clearPendingVideo();
-      setStatus(`Saved video prompt to "${finalCat}" (moved to #1) · ${finalType}`, 'success');
-      showToast(`Video prompt saved & "${finalCat}" moved to top!`, 'success');
+      setStatus(`Processed via ${providerLabel} · Saved video prompt to "${finalCat}" (#1)`, 'success');
+      showToast(`Processed via ${providerLabel} & "${finalCat}" moved to top!`, 'success');
     } catch (err) {
       if (String(err.message).startsWith('MISSING_KEY:')) {
         handleMissingKey(err.message.split(':')[1]);
@@ -629,12 +727,17 @@
       ? `<img class="vault-card-thumb" src="${escapeHtml(item.thumbnail)}" alt="${escapeHtml(item.title)}" loading="lazy" />`
       : `<div class="vault-card-thumb-placeholder">${escapeHtml(item.platform)} · Antigravity Prompt</div>`;
 
+    const providerBadge = item.providerLabel
+      ? `<span class="tag tag-provider">Processed via ${escapeHtml(item.providerLabel)}</span>`
+      : '';
+
     container.innerHTML = `
       ${mediaHtml}
       <div class="tag-row">
         <span class="tag tag-platform">${escapeHtml(item.platform)}</span>
         <span class="tag tag-type">${escapeHtml(item.projectType)}</span>
         <span class="tag tag-category">${escapeHtml(item.category)}</span>
+        ${providerBadge}
       </div>
       <h3 class="vault-card-title">${escapeHtml(item.title)}</h3>
       <p class="vault-card-source">${escapeHtml(item.source)}</p>
@@ -743,6 +846,7 @@
         <div class="tag-row">
           <span class="tag tag-platform">${escapeHtml(item.platform)}</span>
           <span class="tag tag-type">${escapeHtml(item.projectType)}</span>
+          ${item.providerLabel ? `<span class="tag tag-provider">Processed via ${escapeHtml(item.providerLabel)}</span>` : ''}
         </div>
         <h4 class="vault-card-title">${escapeHtml(item.title)}</h4>
         <p class="vault-card-time">${formatTime(item.createdAt)}</p>
@@ -830,6 +934,7 @@
     el.modalMetaRow.innerHTML = `
       <span class="tag tag-type">${escapeHtml(item.projectType)}</span>
       <span class="tag tag-category">${escapeHtml(item.category)}</span>
+      ${item.providerLabel ? `<span class="tag tag-provider">Processed via ${escapeHtml(item.providerLabel)}</span>` : ''}
       <span class="tag">${escapeHtml(item.source)}</span>`;
     el.modalPromptText.textContent = item.prompt;
     el.promptModal.hidden = false;
@@ -962,6 +1067,17 @@
     el.urlInput.addEventListener('input', updateRouteBadge);
     el.analyzeForm.addEventListener('submit', analyzeUrlSubmission);
 
+    // Optional AI Provider Selector Pills (toggle on/off)
+    if (el.providerPills) {
+      el.providerPills.addEventListener('click', (e) => {
+        const pill = e.target.closest('.provider-pill');
+        if (!pill) return;
+        const p = pill.getAttribute('data-provider');
+        selectedProvider = selectedProvider === p ? null : p;
+        updateProviderPillsUI();
+      });
+    }
+
     el.videoInput.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       if (file) handleVideoFile(file);
@@ -1035,17 +1151,53 @@
       renderCategoriesAtlas();
     });
 
-    // Save API Keys & Optional Cloud URL
-    el.keysForm.addEventListener('submit', (e) => {
+    // Save API Keys to Centralized Cloud DB (+ cache copy in localStorage)
+    el.keysForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      apiKeys = {
+      const nextKeys = {
         meta: el.metaApiKey.value.trim(),
         gemini: el.geminiApiKey.value.trim(),
         openai: el.openaiApiKey.value.trim(),
         cloudUrl: el.cloudServerUrl.value.trim()
       };
-      if (saveJSON(STORAGE_KEYS.apiKeys, apiKeys)) {
-        showToast('API keys saved locally in browser storage.', 'success');
+
+      const btnLabel = el.saveKeysBtn ? el.saveKeysBtn.querySelector('.cta-label') : null;
+      if (el.saveKeysBtn) el.saveKeysBtn.disabled = true;
+      if (btnLabel) btnLabel.textContent = 'Saving…';
+
+      apiKeys = nextKeys;
+      saveJSON(STORAGE_KEYS.apiKeys, apiKeys);
+
+      try {
+        const res = await fetch('/api/keys', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            openai_key: nextKeys.openai,
+            meta_key: nextKeys.meta,
+            gemini_key: nextKeys.gemini
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          const errMsg = data.error || `Cloud sync failed (${res.status})`;
+          setKeysSyncStatus(errMsg, res.status === 503 ? 'warn' : 'error');
+          showToast(errMsg, res.status === 503 ? 'gold' : 'error');
+          return;
+        }
+
+        cloudConfigured = true;
+        const ts = data.updated_at ? ` · Updated ${formatTime(data.updated_at)}` : '';
+        setKeysSyncStatus(`Saved & Synced Across Devices${ts}`, 'synced');
+        showToast('Saved & Synced Across Devices', 'success');
+      } catch (err) {
+        const errMsg = `Could not reach cloud sync endpoint: ${err.message}`;
+        setKeysSyncStatus(errMsg, 'error');
+        showToast(errMsg, 'error');
+      } finally {
+        if (el.saveKeysBtn) el.saveKeysBtn.disabled = false;
+        if (btnLabel) btnLabel.textContent = 'Save Keys';
       }
     });
 
@@ -1107,13 +1259,14 @@
   function init() {
     populateCategoryOverride();
     loadKeysIntoForm();
-    updateRouteBadge();
+    updateProviderPillsUI();
     renderAll();
     bindEvents();
     initWordReveals();
     initScrollChrome();
     initMobileDrawer();
     initCustomCursor();
+    fetchCloudKeysOnLoad();
   }
 
   if (document.readyState === 'loading') {

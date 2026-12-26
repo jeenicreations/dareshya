@@ -1,8 +1,17 @@
 /* =========================================================================
    DARESHYA — Vercel Serverless AI Proxy (/api/analyze)
-   Reads META_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY from Vercel Env Vars.
-   Zero keys exposed in GitHub or client-side bundles.
+   Strict single-API routing backed by centralized cloud DB (api_keys).
+   Never silently falls back to a different AI provider.
+   Never logs raw API keys.
    ========================================================================= */
+
+const { resolveProviderKey } = require('./_store');
+
+const PROVIDER_DISPLAY = {
+  openai: 'ChatGPT',
+  meta: 'Meta',
+  gemini: 'Gemini'
+};
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -14,16 +23,22 @@ module.exports = async function handler(req, res) {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const { provider, systemInstruction, userText, imageDataUrl } = body;
 
-    if (!provider || !userText) {
-      return res.status(400).json({ error: 'Missing provider or userText' });
+    if (!provider || !PROVIDER_DISPLAY[provider] || !userText) {
+      return res.status(400).json({ error: 'Missing or invalid provider/userText' });
+    }
+
+    const displayName = PROVIDER_DISPLAY[provider];
+    const key = await resolveProviderKey(provider);
+    if (!key) {
+      return res.status(400).json({
+        error: `MISSING_SERVER_KEY:${provider}`,
+        message: `Please save your ${displayName} API key first`
+      });
     }
 
     let rawText = '';
 
     if (provider === 'gemini') {
-      const key = process.env.GEMINI_API_KEY;
-      if (!key) return res.status(400).json({ error: 'MISSING_SERVER_KEY:gemini' });
-
       const parts = [{ text: (systemInstruction ? systemInstruction + '\n\nTarget:\n' : '') + userText }];
       if (imageDataUrl) {
         const m = String(imageDataUrl).match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
@@ -33,10 +48,13 @@ module.exports = async function handler(req, res) {
       }
 
       const apiRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': key
+          },
           body: JSON.stringify({
             contents: [{ parts }],
             generationConfig: { temperature: 0.4, responseMimeType: 'application/json' }
@@ -51,9 +69,6 @@ module.exports = async function handler(req, res) {
       const data = await apiRes.json();
       rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     } else if (provider === 'openai') {
-      const key = process.env.OPENAI_API_KEY;
-      if (!key) return res.status(400).json({ error: 'MISSING_SERVER_KEY:openai' });
-
       const userContent = [{ type: 'text', text: userText }];
       if (imageDataUrl) {
         userContent.push({ type: 'image_url', image_url: { url: imageDataUrl } });
@@ -83,9 +98,6 @@ module.exports = async function handler(req, res) {
       const data = await apiRes.json();
       rawText = data?.choices?.[0]?.message?.content || '';
     } else if (provider === 'meta') {
-      const key = process.env.META_API_KEY;
-      if (!key) return res.status(400).json({ error: 'MISSING_SERVER_KEY:meta' });
-
       const apiRes = await fetch('https://api.llama.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -108,11 +120,9 @@ module.exports = async function handler(req, res) {
       }
       const data = await apiRes.json();
       rawText = data?.choices?.[0]?.message?.content || '';
-    } else {
-      return res.status(400).json({ error: `Unknown provider: ${provider}` });
     }
 
-    return res.status(200).json({ raw: rawText });
+    return res.status(200).json({ raw: rawText, provider, providerLabel: displayName });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Serverless proxy error' });
   }

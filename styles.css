@@ -731,6 +731,118 @@ main {
   gap: 10px;
 }
 
+/* Optional AI Provider Selector Pills */
+.provider-selector-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.opt-sub {
+  color: rgba(120, 131, 124, 0.72);
+  text-transform: none;
+  letter-spacing: 0.04em;
+  font-size: 9.5px;
+}
+
+.provider-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.provider-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(10, 14, 18, 0.72);
+  color: var(--bone-dim);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.25s var(--ease), color 0.25s var(--ease), background 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+
+.provider-pill:hover {
+  border-color: rgba(223, 231, 224, 0.42);
+  color: var(--bone);
+}
+
+.provider-pill.is-selected {
+  border-color: var(--vermilion);
+  background: rgba(224, 35, 28, 0.16);
+  color: var(--bone);
+  box-shadow: 0 0 14px rgba(224, 35, 28, 0.24);
+}
+
+.pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: background 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+
+.provider-pill.is-selected .pill-dot {
+  background: var(--vermilion);
+  box-shadow: 0 0 8px rgba(224, 35, 28, 0.9);
+}
+
+.tag-provider {
+  border-color: rgba(224, 35, 28, 0.35);
+  color: var(--bone-dim);
+  background: rgba(224, 35, 28, 0.08);
+}
+
+/* Cloud Keys Sync Status */
+.keys-sync-status {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+
+.keys-sync-status.is-synced {
+  color: #86efac;
+}
+.keys-sync-status.is-synced .sync-dot {
+  background: var(--green);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);
+}
+
+.keys-sync-status.is-error {
+  color: #fca5a5;
+}
+.keys-sync-status.is-error .sync-dot {
+  background: var(--ember);
+}
+
+.keys-sync-status.is-warn {
+  color: var(--gold);
+}
+.keys-sync-status.is-warn .sync-dot {
+  background: var(--gold);
+}
+
 .console-input {
   width: 100%;
   background: rgba(10, 14, 18, 0.88);
