@@ -6,6 +6,25 @@
 (function () {
   'use strict';
 
+  // =====================================================================
+  // FIREBASE FIRESTORE CLOUD CONFIGURATION (Cross-Device Key Persistence)
+  // Document path: api_keys/default
+  // Fields: openai_key, meta_key, gemini_key, updated_at
+  // =====================================================================
+  const FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyB2SKo826jY8w2sTPnJVZnHvdYxTrvbwKs',
+    authDomain: 'dareshya.firebaseapp.com',
+    projectId: 'dareshya',
+    storageBucket: 'dareshya.firebasestorage.app',
+    messagingSenderId: '161538863565',
+    appId: '1:161538863565:web:1c1c2742cabb6cb5251484',
+    measurementId: 'G-SG4C9SDYC8'
+  };
+
+  const FIRESTORE_KEYS_DOC_URL =
+    `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_CONFIG.projectId)}` +
+    `/databases/(default)/documents/api_keys/default?key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`;
+
   const STORAGE_KEYS = {
     prompts: 'dareshya_prompts_v1',
     catOrder: 'dareshya_cat_order_v1',
@@ -231,35 +250,45 @@
   }
 
   async function fetchCloudKeysOnLoad() {
+    setKeysSyncStatus('Loading keys from Firebase Firestore…', '');
     try {
-      const res = await fetch('/api/keys', { method: 'GET', cache: 'no-store' });
-      if (!res.ok) {
-        setKeysSyncStatus('Cloud sync endpoint unavailable (using cached keys).', 'warn');
+      const res = await fetch(FIRESTORE_KEYS_DOC_URL, {
+        method: 'GET',
+        cache: 'no-store'
+      });
+
+      if (res.status === 404) {
+        cloudConfigured = true;
+        setKeysSyncStatus('Firestore connected — paste your keys and click Save Keys to sync across all devices.', 'warn');
         return;
       }
-      const data = await res.json();
-      cloudConfigured = Boolean(data.configured);
-      cloudEnvPresent = data.env_present || { meta: false, openai: false, gemini: false };
 
-      if (data.configured) {
-        // Cloud database is the single source of truth
-        apiKeys = {
-          ...apiKeys,
-          meta: data.meta_key || '',
-          gemini: data.gemini_key || '',
-          openai: data.openai_key || ''
-        };
-        saveJSON(STORAGE_KEYS.apiKeys, apiKeys);
-        loadKeysIntoForm();
-
-        const ts = data.updated_at ? ` · Updated ${formatTime(data.updated_at)}` : '';
-        const backendLabel = data.backend === 'supabase' ? 'Supabase' : 'Firestore';
-        setKeysSyncStatus(`Synced across devices via ${backendLabel}${ts}`, 'synced');
-      } else {
-        setKeysSyncStatus('Cloud DB not linked yet — add Supabase or Firebase env vars in Vercel to sync keys across all devices.', 'warn');
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => null);
+        const errMsg = errBody?.error?.message || `HTTP ${res.status} ${res.statusText}`;
+        setKeysSyncStatus(`Firestore load error: ${errMsg}`, 'error');
+        return;
       }
-    } catch {
-      setKeysSyncStatus('Offline or running locally — using cached keys.', 'warn');
+
+      const doc = await res.json();
+      const f = doc.fields || {};
+      cloudConfigured = true;
+
+      // Firebase Firestore (api_keys/default) is the single source of truth
+      apiKeys = {
+        ...apiKeys,
+        openai: f.openai_key?.stringValue || '',
+        meta: f.meta_key?.stringValue || '',
+        gemini: f.gemini_key?.stringValue || ''
+      };
+      saveJSON(STORAGE_KEYS.apiKeys, apiKeys);
+      loadKeysIntoForm();
+
+      const updatedAt = f.updated_at?.stringValue || null;
+      const ts = updatedAt ? ` · Updated ${formatTime(updatedAt)}` : '';
+      setKeysSyncStatus(`Synced across all devices via Firestore${ts}`, 'synced');
+    } catch (err) {
+      setKeysSyncStatus(`Firestore network error: ${err.message || 'Unable to reach Firebase'}`, 'error');
     }
   }
 
@@ -430,7 +459,7 @@
 
   async function callGemini(userText, imageDataUrl) {
     const key = apiKeys.gemini.trim();
-    if (!key) return callServerProxy('gemini', userText, imageDataUrl);
+    if (!key) throw new Error('MISSING_KEY:gemini');
 
     const parts = [{ text: buildSystemInstruction() + '\n\nTarget:\n' + userText }];
     if (imageDataUrl) {
@@ -464,7 +493,7 @@
 
   async function callOpenAI(userText, imageDataUrl) {
     const key = apiKeys.openai.trim();
-    if (!key) return callServerProxy('openai', userText, imageDataUrl);
+    if (!key) throw new Error('MISSING_KEY:openai');
 
     const userContent = [{ type: 'text', text: userText }];
     if (imageDataUrl) {
@@ -497,7 +526,7 @@
 
   async function callMetaAI(userText) {
     const key = apiKeys.meta.trim();
-    if (!key) return callServerProxy('meta', userText, null);
+    if (!key) throw new Error('MISSING_KEY:meta');
 
     const res = await fetch('https://api.llama.com/v1/chat/completions', {
       method: 'POST',
@@ -562,7 +591,7 @@
     const activeProvider = selectedProvider || route.provider;
     const providerLabel = PROVIDER_META[activeProvider]?.label || activeProvider;
 
-    if (cloudConfigured && !hasKeyForProvider(activeProvider)) {
+    if (!hasKeyForProvider(activeProvider)) {
       handleMissingKey(activeProvider);
       return;
     }
@@ -623,7 +652,7 @@
     const activeProvider = selectedProvider || 'openai';
     const providerLabel = PROVIDER_META[activeProvider]?.label || activeProvider;
 
-    if (cloudConfigured && !hasKeyForProvider(activeProvider)) {
+    if (!hasKeyForProvider(activeProvider)) {
       handleMissingKey(activeProvider);
       return;
     }
@@ -1151,7 +1180,7 @@
       renderCategoriesAtlas();
     });
 
-    // Save API Keys to Centralized Cloud DB (+ cache copy in localStorage)
+    // Save API Keys directly to Firebase Firestore (api_keys/default)
     el.keysForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const nextKeys = {
@@ -1168,31 +1197,34 @@
       apiKeys = nextKeys;
       saveJSON(STORAGE_KEYS.apiKeys, apiKeys);
 
+      const now = new Date().toISOString();
       try {
-        const res = await fetch('/api/keys', {
-          method: 'POST',
+        const res = await fetch(FIRESTORE_KEYS_DOC_URL, {
+          method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            openai_key: nextKeys.openai,
-            meta_key: nextKeys.meta,
-            gemini_key: nextKeys.gemini
+            fields: {
+              openai_key: { stringValue: nextKeys.openai },
+              meta_key: { stringValue: nextKeys.meta },
+              gemini_key: { stringValue: nextKeys.gemini },
+              updated_at: { stringValue: now }
+            }
           })
         });
-        const data = await res.json().catch(() => ({}));
 
         if (!res.ok) {
-          const errMsg = data.error || `Cloud sync failed (${res.status})`;
-          setKeysSyncStatus(errMsg, res.status === 503 ? 'warn' : 'error');
-          showToast(errMsg, res.status === 503 ? 'gold' : 'error');
+          const errBody = await res.json().catch(() => null);
+          const errMsg = errBody?.error?.message || `HTTP ${res.status} ${res.statusText}`;
+          setKeysSyncStatus(`Save failed: ${errMsg}`, 'error');
+          showToast(`Firestore save failed: ${errMsg}`, 'error');
           return;
         }
 
         cloudConfigured = true;
-        const ts = data.updated_at ? ` · Updated ${formatTime(data.updated_at)}` : '';
-        setKeysSyncStatus(`Saved & Synced Across Devices${ts}`, 'synced');
-        showToast('Saved & Synced Across Devices', 'success');
+        setKeysSyncStatus(`Saved & synced across all devices · Updated ${formatTime(now)}`, 'synced');
+        showToast('Saved & synced across all devices', 'success');
       } catch (err) {
-        const errMsg = `Could not reach cloud sync endpoint: ${err.message}`;
+        const errMsg = `Network error saving to Firestore: ${err.message || 'Check connection'}`;
         setKeysSyncStatus(errMsg, 'error');
         showToast(errMsg, 'error');
       } finally {
