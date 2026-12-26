@@ -338,9 +338,30 @@
     }
   }
 
+  async function callServerProxy(provider, userText, imageDataUrl) {
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider,
+        systemInstruction: buildSystemInstruction(),
+        userText,
+        imageDataUrl: imageDataUrl || null
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (String(data.error || '').startsWith('MISSING_SERVER_KEY:')) {
+        throw new Error('MISSING_KEY:' + provider);
+      }
+      throw new Error(data.error || `Server proxy error ${res.status}`);
+    }
+    return data.raw || '';
+  }
+
   async function callGemini(userText, imageDataUrl) {
     const key = apiKeys.gemini.trim();
-    if (!key) throw new Error('MISSING_KEY:gemini');
+    if (!key) return callServerProxy('gemini', userText, imageDataUrl);
 
     const parts = [{ text: buildSystemInstruction() + '\n\nTarget:\n' + userText }];
     if (imageDataUrl) {
@@ -371,7 +392,7 @@
 
   async function callOpenAI(userText, imageDataUrl) {
     const key = apiKeys.openai.trim();
-    if (!key) throw new Error('MISSING_KEY:openai');
+    if (!key) return callServerProxy('openai', userText, imageDataUrl);
 
     const userContent = [{ type: 'text', text: userText }];
     if (imageDataUrl) {
@@ -404,7 +425,7 @@
 
   async function callMetaAI(userText) {
     const key = apiKeys.meta.trim();
-    if (!key) throw new Error('MISSING_KEY:meta');
+    if (!key) return callServerProxy('meta', userText, null);
 
     const res = await fetch('https://api.llama.com/v1/chat/completions', {
       method: 'POST',
@@ -457,11 +478,6 @@
     }
 
     const route = detectSourceRoute(url);
-    const reqKey = route.provider;
-    if (!apiKeys[reqKey] || !apiKeys[reqKey].trim()) {
-      handleMissingKey(reqKey);
-      return;
-    }
 
     el.analyzeBtn.disabled = true;
     setStatus(`Routing ${route.platform} URL via ${route.provider.toUpperCase()}…`, 'loading');
@@ -515,10 +531,6 @@
 
   async function analyzeVideoSubmission() {
     if (!pendingVideoKeyframe) return;
-    if (!apiKeys.openai || !apiKeys.openai.trim()) {
-      handleMissingKey('openai');
-      return;
-    }
 
     el.analyzeVideoBtn.disabled = true;
     setStatus('Analyzing extracted WebP keyframe via OpenAI Vision…', 'loading');
