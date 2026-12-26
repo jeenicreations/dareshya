@@ -4,11 +4,14 @@
    Single source of truth for `api_keys` across all devices.
    ========================================================================= */
 
+const DEFAULT_FIREBASE_PROJECT_ID = 'dareshya';
+const DEFAULT_FIREBASE_API_KEY = 'AIzaSyB2SKo826jY8w2sTPnJVZnHvdYxTrvbwKs';
+
 function getBackendType() {
   if (process.env.SUPABASE_URL && (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY)) {
     return 'supabase';
   }
-  if (process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_API_KEY) {
+  if ((process.env.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID) && (process.env.FIREBASE_API_KEY || DEFAULT_FIREBASE_API_KEY)) {
     return 'firestore';
   }
   return null;
@@ -29,8 +32,8 @@ function getSupabaseEndpoint() {
 }
 
 function getFirestoreDocUrl() {
-  const projectId = process.env.FIREBASE_PROJECT_ID;
-  const apiKey = process.env.FIREBASE_API_KEY;
+  const projectId = process.env.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID;
+  const apiKey = process.env.FIREBASE_API_KEY || DEFAULT_FIREBASE_API_KEY;
   return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/config/api_keys?key=${encodeURIComponent(apiKey)}`;
 }
 
