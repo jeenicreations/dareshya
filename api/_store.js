@@ -4,8 +4,8 @@
    Single source of truth for `api_keys` across all devices.
    ========================================================================= */
 
-const DEFAULT_FIREBASE_PROJECT_ID = 'dareshya';
-const DEFAULT_FIREBASE_API_KEY = 'AIzaSyB2SKo826jY8w2sTPnJVZnHvdYxTrvbwKs';
+const DEFAULT_FIREBASE_PROJECT_ID = 'dareshya-42407';
+const DEFAULT_FIREBASE_API_KEY = 'AIzaSyDPTLUWuznyK0QE-NRBZL7FzfScTc88SjU';
 
 function getBackendType() {
   if (process.env.SUPABASE_URL && (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY)) {

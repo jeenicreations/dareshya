@@ -12,13 +12,13 @@
   // Fields: openai_key, meta_key, gemini_key, updated_at
   // =====================================================================
   const FIREBASE_CONFIG = {
-    apiKey: 'AIzaSyB2SKo826jY8w2sTPnJVZnHvdYxTrvbwKs',
-    authDomain: 'dareshya.firebaseapp.com',
-    projectId: 'dareshya',
-    storageBucket: 'dareshya.firebasestorage.app',
-    messagingSenderId: '161538863565',
-    appId: '1:161538863565:web:1c1c2742cabb6cb5251484',
-    measurementId: 'G-SG4C9SDYC8'
+    apiKey: 'AIzaSyDPTLUWuznyK0QE-NRBZL7FzfScTc88SjU',
+    authDomain: 'dareshya-42407.firebaseapp.com',
+    projectId: 'dareshya-42407',
+    storageBucket: 'dareshya-42407.firebasestorage.app',
+    messagingSenderId: '562082174336',
+    appId: '1:562082174336:web:c6be10b6ebe08e7b09dd65',
+    measurementId: 'G-Q4DEXHG8DX'
   };
 
   const FIRESTORE_KEYS_DOC_URL =
